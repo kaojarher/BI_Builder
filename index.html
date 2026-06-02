@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>視覺化網頁元件拖曳組裝工具 - 內嵌整合說明書版</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+        /* 畫布網格背景 */
+        .canvas-grid {
+            background-color: #ffffff;
+            background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+                              linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .no-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .no-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .no-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .draggable-item { user-select: none; -webkit-user-drag: element; }
+        
+        /* 畫布中專用的子置放區高亮提示 */
+        .sub-dropzone:empty::after {
+            content: "可拖曳數據、圖表或文字組件至此頁籤面板內...";
+            display: block;
+            text-align: center;
+            font-size: 11px;
+            color: #94a3b8;
+            padding: 30px 0;
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            background-color: #f8fafc;
+            margin: 4px 0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col overflow-x-hidden">
+
+    <header class="bg-white border-b border-slate-200 px-4 py-4 md:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shrink-0 shadow-xs">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl text-indigo-600">📊</span>
+            <div>
+                <h1 class="text-lg font-bold tracking-wide text-slate-900">視覺化網頁元件拖曳組裝工具 <span class="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full ml-1 font-normal">系統內建說明書整合版</span></h1>
+                <p class="text-xs text-slate-500">高階自適應架構：已修復嵌套頁籤冒泡防錯機制、支援自訂顏色主題與動態分頁</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 self-stretch sm:self-auto justify-end">
+            <button onclick="toggleHelpPanel()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold rounded-lg border border-amber-200 transition-all duration-200 cursor-pointer flex items-center gap-1">
+                💡 展開/收合操作說明
+            </button>
+            <button onclick="clearCanvas()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded-lg border border-rose-200 transition-all duration-200 cursor-pointer">
+                🗑️ 清空畫布
+            </button>
+            <button onclick="exportToHtmlFile()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all duration-200 cursor-pointer flex items-center gap-1">
+                📥 匯出 BI 自適應分析 HTML
+            </button>
+        </div>
+    </header>
+
+    <section id="helpPanel" class="bg-amber-50/60 border-b border-amber-200/60 px-4 py-4 md:px-6 transition-all duration-300 overflow-hidden" style="max-height: 0px; padding-top: 0px; padding-bottom: 0px;">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 text-slate-700">
+            <div class="bg-white p-3.5 rounded-xl border border-amber-200 shadow-xs">
+                <h3 class="text-xs font-bold text-amber-800 flex items-center gap-1 mb-2">🎯 基礎操作三步驟</h3>
+                <ol class="text-[11px] space-y-1.5 text-slate-600 list-decimal pl-4">
+                    <li><strong class="text-slate-800">配置結構：</strong> 先從左側工具箱將「可自訂色彩多頁籤容器」拖入中央畫布。</li>
+                    <li><strong class="text-slate-800">嵌套組件：</strong> 點擊切換畫布中容器的頁籤，並將「智慧讀取器」或「統計圖表」精確拖入分頁內的虛線框（子置放區）。</li>
+                    <li><strong class="text-slate-800">即時匯出：</strong> 點擊右上角按鈕，即可獲得一個包含全閉包資料解析與 Chart.js 動態渲染的獨立報表。</li>
+                </ol>
+            </div>
+            <div class="bg-white p-3.5 rounded-xl border border-amber-200 shadow-xs">
+                <h3 class="text-xs font-bold text-amber-800 flex items-center gap-1 mb-2">🛠️ 頁籤控制與顏色指派說明</h3>
+                <ul class="text-[11px] space-y-1.5 text-slate-600 list-disc pl-4">
+                    <li><strong class="text-slate-800">新增自訂頁籤：</strong> 點擊容器右上角的「➕ 新增自訂頁籤」按鈕，系統會動態生成全新對應的數據置放面板與點擊觸發器。</li>
+                    <li><strong class="text-slate-800">修改名稱：</strong> 頁籤名稱支援直接點擊進行快顯編輯，修改後右側程式碼會同步更新。</li>
+                    <li><strong class="text-slate-800">更換顏色主題：</strong> 點擊控制列上的圓形彩色按鈕，可即時為該容器指派專屬的 Tailwind 顏色主題（如翡翠綠、琥珀橙、星空紫等）。</li>
+                </ul>
+            </div>
+            <div class="bg-white p-3.5 rounded-xl border border-amber-200 shadow-xs">
+                <h3 class="text-xs font-bold text-amber-800 flex items-center gap-1 mb-2">⚡ 高階防錯與核心架構原理</h3>
+                <ul class="text-[11px] space-y-1.5 text-slate-600 list-disc pl-4">
+                    <li><strong class="text-indigo-600">防事件冒泡技術：</strong> 當您向頁籤內部投遞組件時，底層已實作 <code class="bg-slate-100 px-1 text-rose-600 rounded">e.stopPropagation()</code>。這會切斷 DOM 事件流，確保子分頁完美接收元件，而外圍大畫布絕不會被重複觸發。</li>
+                    <li><strong class="text-emerald-600">智慧數據聯動：</strong> 導出後的獨立網頁自帶編碼自動偵測，無論上傳 CSV 或 Excel，皆能完美解鎖數據多維篩選與動態交叉加總計算。</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <div class="flex flex-1 flex-col lg:flex-row overflow-hidden w-full">
+        
+        <aside class="w-full lg:w-80 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 flex flex-col gap-4 overflow-y-auto no-scrollbar shrink-0 max-h-[35vh] lg:max-h-none">
+            <div>
+                <h2 class="text-xs font-bold uppercase tracking-widest text-indigo-600 mb-1">1. 元件工具箱</h2>
+                <p class="text-[11px] text-slate-500">拖曳結構容器至畫布，隨後可將功能組件嵌套放入其頁籤內</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="border border-emerald-100 rounded-xl p-2 bg-emerald-50/30">
+                    <span class="text-[11px] font-bold text-emerald-700 block mb-2">🗂️ 動態擴充結構容器</span>
+                    <div class="grid grid-cols-1 gap-2">
+                        <div class="draggable-item flex items-center gap-2 p-2.5 bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-400 rounded-lg cursor-grab transition-all text-xs text-slate-700 font-medium shadow-xs" 
+                             draggable="true" 
+                             data-type="tabContainer">
+                            <span>🗂️</span> <span>可自訂色彩名稱多頁籤容器</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border border-indigo-100 rounded-xl p-2 bg-indigo-50/30">
+                    <span class="text-[11px] font-bold text-indigo-700 block mb-2">⚡ 數據與 analysis 組件</span>
+                    <div class="grid grid-cols-1 gap-2">
+                        <div class="draggable-item flex items-center gap-2 p-2.5 bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-400 rounded-lg cursor-grab transition-all text-xs text-slate-700 font-medium shadow-xs" 
+                             draggable="true" 
+                             data-type="fileLoader">
+                            <span>📂</span> <span>Excel / CSV 智慧讀取器</span>
+                        </div>
+                        <div class="draggable-item flex items-center gap-2 p-2.5 bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-400 rounded-lg cursor-grab transition-all text-xs text-slate-700 font-medium shadow-xs" 
+                             draggable="true" 
+                             data-type="dataTable">
+                            <span>📋</span> <span>數據表 (支援一鍵匯出 XLSX+多欄過濾)</span>
+                        </div>
+                        <div class="draggable-item flex items-center gap-2 p-2.5 bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-400 rounded-lg cursor-grab transition-all text-xs text-slate-700 font-medium shadow-xs" 
+                             draggable="true" 
+                             data-type="chartView">
+                            <span>📈</span> <span>BI 統計圖表 (自帶進階雙過濾器面板)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border border-slate-200 rounded-xl p-2 bg-slate-50/50">
+                    <span class="text-[11px] font-bold text-slate-400 block mb-2">🔤 內容與文字</span>
+                    <div class="grid grid-cols-1 gap-2">
+                        <div class="draggable-item flex items-center gap-2 p-2.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-grab transition-all text-xs text-slate-700 shadow-xs" 
+                             draggable="true" 
+                             data-type="title">
+                            <span>👑</span> <span>主標題文字 (可編輯)</span>
+                        </div>
+                        <div class="draggable-item flex items-center gap-2 p-2.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-grab transition-all text-xs text-slate-700 shadow-xs" 
+                             draggable="true" 
+                             data-type="subtitle">
+                            <span>📝</span> <span>副標題說明 (可編輯)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 p-4 md:p-6 flex flex-col overflow-hidden min-h-[45vh] lg:min-h-none">
+            <div class="mb-2">
+                <h2 class="text-xs font-bold uppercase tracking-widest text-indigo-600 mb-1">2. 互動畫布區 (自動模擬響應式嵌套佈局)</h2>
+                <p class="text-[11px] text-slate-500">💡 提示：點擊上方「展開/收合操作說明」按鈕可隨時查閱嵌套操作細節與設計原理說明。</p>
+            </div>
+            
+            <div id="dropZone" class="flex-1 canvas-grid rounded-xl border-2 border-dashed border-slate-300 p-4 overflow-y-auto no-scrollbar relative flex flex-col gap-4 text-slate-800 transition-all duration-200">
+                <div id="canvasPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-slate-400 gap-2">
+                    <span class="text-3xl animate-bounce">🎯</span>
+                    <span class="text-sm font-medium">請將左側組件拖曳至此畫布區塊</span>
+                </div>
+            </div>
+        </main>
+
+        <aside class="w-full lg:w-96 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 p-4 flex flex-col overflow-hidden shrink-0 max-h-[30vh] lg:max-h-none">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-widest text-indigo-600 mb-1">3. 原始碼即時生成</h2>
+                    <p class="text-[11px] text-slate-500">自動打包安全閉包與多頁籤動態自適應切換引擎</p>
+                </div>
+                <button onclick="copyGeneratedCode()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-md transition-all shadow-xs cursor-pointer flex items-center gap-1">
+                    📋 複製代碼
+                </button>
+            </div>
+
+            <div class="flex-1 bg-slate-900 rounded-lg border border-slate-200 p-3 relative overflow-hidden flex flex-col">
+                <textarea id="codeViewer" readonly class="w-full flex-1 bg-transparent border-0 text-amber-400 font-mono text-xs resize-none focus:outline-none overflow-y-auto no-scrollbar" placeholder=""></textarea>
+            </div>
+        </aside>
+
+    </div>
+
+    <footer class="bg-white border-t border-slate-200 px-6 py-2 text-center text-[10px] text-slate-400 shrink-0">
+        視覺化網頁元件拖曳組裝工具 © 2026 Engine Web Studio.
+    </footer>
+
+    <script>
+        function generateUniqueId() {
+            return 'uid_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // 定義色彩主題映射表 (對應 Border, Text 顏色)
+        const THEME_COLOR_MAP = {
+            indigo: 'border-indigo-600 text-indigo-600',
+            emerald: 'border-emerald-600 text-emerald-600',
+            orange: 'border-amber-500 text-amber-500',
+            purple: 'border-purple-600 text-purple-600',
+            slate: 'border-slate-700 text-slate-700'
+        };
+
+        const COMPONENT_TEMPLATES = {
+            tabContainer: () => {
+                const containerId = generateUniqueId();
+                const idA = generateUniqueId();
+                const idB = generateUniqueId();
+                return `
+                <div class="py-2 w-full bg-slate-50/80 p-4 rounded-xl border border-slate-200 relative transition-all duration-300 nested-tabs-section" id="nestedTabsSection" data-container-id="${containerId}" data-theme-color="indigo">
+                    <div class="edit-controls-bar flex flex-wrap items-center justify-between gap-2 bg-slate-200/60 p-2 rounded-lg mb-3 border border-slate-300/40">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-bold text-slate-600">🎨 調整頁籤主題色:</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="changeContainerTheme('${containerId}', 'indigo')" class="w-4 h-4 rounded-full bg-indigo-600 border border-white cursor-pointer"></button>
+                                <button onclick="changeContainerTheme('${containerId}', 'emerald')" class="w-4 h-4 rounded-full bg-emerald-600 border border-white cursor-pointer"></button>
+                                <button onclick="changeContainerTheme('${containerId}', 'orange')" class="w-4 h-4 rounded-full bg-amber-500 border border-white cursor-pointer"></button>
+                                <button onclick="changeContainerTheme('${containerId}', 'purple')" class="w-4 h-4 rounded-full bg-purple-600 border border-white cursor-pointer"></button>
+                                <button onclick="changeContainerTheme('${containerId}', 'slate')" class="w-4 h-4 rounded-full bg-slate-600 border border-white cursor-pointer"></button>
+                            </div>
+                        </div>
+                        <button onclick="addNewTabToContainer('${containerId}')" class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded shadow-xs cursor-pointer">
+                            ➕ 新增自訂頁籤
+                        </button>
+                    </div>
+
+                    <div class="border-b border-slate-200 mb-3">
+                        <nav class="tabs-nav-list flex -mb-px space-x-4 overflow-x-auto no-scrollbar">
+                            <div class="tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 border-indigo-600 text-indigo-600 cursor-pointer" data-target-panel="${idA}">
+                                <span contenteditable="true" class="tab-text-editable font-bold pb-2 text-xs md:text-sm whitespace-nowrap cursor-text px-2 focus:bg-white focus:outline-none">預設分頁 1</span>
+                                <button onclick="deleteTab(this, event)" class="tab-delete-btn ml-0.5 mb-1.5 text-rose-500 hover:text-rose-700 text-[10px] font-bold opacity-0 group-hover/tab:opacity-100 px-1 hidden">✕</button>
+                            </div>
+                            <div class="tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer" data-target-panel="${idB}">
+                                <span contenteditable="true" class="tab-text-editable font-medium pb-2 text-xs md:text-sm whitespace-nowrap cursor-text px-2 focus:bg-white focus:outline-none">預設分頁 2</span>
+                                <button onclick="deleteTab(this, event)" class="tab-delete-btn ml-0.5 mb-1.5 text-rose-500 hover:text-rose-700 text-[10px] font-bold opacity-0 group-hover/tab:opacity-100 px-1">✕</button>
+                            </div>
+                        </nav>
+                    </div>
+                    
+                    <div class="panels-container-box">
+                        <div id="${idA}" class="sub-tab-panel sub-dropzone space-y-3 min-h-24 block"></div>
+                        <div id="${idB}" class="sub-tab-panel sub-dropzone space-y-3 min-h-24 hidden"></div>
+                    </div>
+                </div>`;
+            },
+            fileLoader: () => `
+                <div class="py-2 w-full" id="fileLoaderSection">
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">📂 上傳分析資料 (智慧日期修復與動態全欄位載入)</label>
+                    <div class="flex items-center justify-center w-full">
+                        <label class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-white hover:bg-slate-50 transition-all">
+                            <div class="flex flex-col items-center justify-center py-4 px-4 text-center">
+                                <span class="text-xl mb-1">🚀</span>
+                                <p class="text-xs text-slate-600 font-semibold">點擊選取 或 拖曳 Excel / CSV</p>
+                                <p class="text-[10px] text-slate-400 mt-0.5">上傳後自動修復數字日期，並將全欄位加載至篩選列與 BI 圖表配置面板</p>
+                            </div>
+                            <input type="file" class="hidden" disabled />
+                        </label>
+                    </div>
+                </div>`,
+            dataTable: () => `
+                <div class="py-2 w-full" id="reportTableSection">
+                    <div class="bg-slate-100 p-3 rounded-xl mb-3 border border-slate-200 shadow-inner">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-bold text-indigo-700 block">🔍 高階多維度全欄位智慧交叉分析篩選控制台 (不限欄位數 · 支援日期搜尋)</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
+                                <select class="filter-column-select bg-slate-50 border border-slate-200 rounded p-1 text-[11px] w-28 shrink-0" data-filter-index="0"><option value="">選擇任一欄位 1</option></select>
+                                <input type="text" placeholder="關鍵字/日期..." class="filter-keyword-input w-full bg-white border-0 p-1 text-[11px]" disabled />
+                            </div>
+                            <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
+                                <select class="filter-column-select bg-slate-50 border border-slate-200 rounded p-1 text-[11px] w-28 shrink-0" data-filter-index="1"><option value="">選擇任一欄位 2</option></select>
+                                <input type="text" placeholder="關鍵字/日期..." class="filter-keyword-input w-full bg-white border-0 p-1 text-[11px]" disabled />
+                            </div>
+                            <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
+                                <select class="filter-column-select bg-slate-50 border border-slate-200 rounded p-1 text-[11px] w-28 shrink-0" data-filter-index="2"><option value="">選擇任一欄位 3</option></select>
+                                <input type="text" placeholder="關鍵字/日期..." class="filter-keyword-input w-full bg-white border-0 p-1 text-[11px]" disabled />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="border border-slate-200 rounded-xl bg-white p-4 text-center text-xs text-slate-400 italic">
+                        📋 數據多維解析報表：支援固定表頭、最大高度直向滾動、一鍵導出為純生產級 Excel .xlsx 活頁簿。
+                    </div>
+                </div>`,
+            chartView: () => `
+                <div class="py-2 w-full" id="chartViewSection">
+                    <div class="p-3 bg-slate-100 border border-slate-200 rounded-xl mb-3 space-y-3">
+                        <div>
+                            <span class="text-[11px] font-bold text-indigo-700 block">⚙️ BI 自助圖表動態配置面板 (隨檔案上傳自動解鎖所有欄位)</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="flex flex-col gap-1">
+                                <label class="text-[10px] font-bold text-slate-500">📈 圖表呈現類型</label>
+                                <select class="chart-type-select w-full bg-white border border-slate-300 rounded p-1 text-[11px]" disabled>
+                                    <option value="bar">長條圖 (Bar Chart)</option>
+                                    <option value="line">折線圖 (Line Chart)</option>
+                                    <option value="pie">圓餅圖 (Pie Chart)</option>
+                                    <option value="doughnut">甜甜圈圖 (Doughnut)</option>
+                                    <option value="radar">雷達分佈圖 (Radar)</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="text-[10px] font-bold text-slate-500">🎯 X 軸對比目標 (分類/日期欄位)</label>
+                                <select class="chart-xaxis-select w-full bg-white border border-slate-300 rounded p-1 text-[11px]" disabled>
+                                    <option value="">請選擇 analysis 維度</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="text-[10px] font-bold text-slate-500">💎 Y 軸數值指標 (自動分組加總)</label>
+                                <select class="chart-yaxis-select w-full bg-white border border-slate-300 rounded p-1 text-[11px]" disabled>
+                                    <option value="">請選擇分析指標</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="pt-2 border-t border-slate-200">
+                            <span class="text-[10px] font-bold text-indigo-600 block mb-1.5">⚡ 圖表延伸進階動態篩選器 (可指派任意欄位進行同步過濾)</span>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
+                                    <select class="filter-column-select bg-slate-50 border border-slate-200 rounded p-1 text-[11px] w-28 shrink-0" data-filter-index="3"><option value="">圖表特選欄位 4</option></select>
+                                    <input type="text" placeholder="關鍵字/條件搜尋..." class="filter-keyword-input w-full bg-white border-0 p-1 text-[11px]" disabled />
+                                </div>
+                                <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
+                                    <select class="filter-column-select bg-slate-50 border border-slate-200 rounded p-1 text-[11px] w-28 shrink-0" data-filter-index="4"><option value="">圖表特選欄位 5</option></select>
+                                    <input type="text" placeholder="關鍵字/條件搜尋..." class="filter-keyword-input w-full bg-white border-0 p-1 text-[11px]" disabled />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-white border border-slate-200 rounded-xl min-h-48 flex items-center justify-center text-center text-xs text-slate-400 italic">
+                        📊 統計圖表區：檔案讀取後可在此自由指派任意欄位，系統將自動進行交叉計算並動態轉化渲染。
+                    </div>
+                </div>`,
+            title: () => `
+                <div class="py-2 w-full">
+                    <h1 contenteditable="true" class="editable-content-trigger text-xl md:text-2xl font-black text-slate-900 tracking-tight border border-transparent hover:border-dashed hover:border-indigo-400 focus:bg-white focus:outline-none p-0.5 rounded">請輸入分析專案標題</h1>
+                </div>`,
+            subtitle: () => `
+                <div class="py-0.5 w-full">
+                    <p contenteditable="true" class="editable-content-trigger text-xs text-slate-500 leading-relaxed border border-transparent hover:border-dashed hover:border-indigo-400 focus:bg-white focus:outline-none p-0.5 rounded">請匯入大數據指標。支援不限欄位篩選、日期格式解碼與自選 X/Y 軸動態統計圖形。</p>
+                </div>`
+        };
+
+        const dropZone = document.getElementById('dropZone');
+        const codeViewer = document.getElementById('codeViewer');
+        const canvasPlaceholder = document.getElementById('canvasPlaceholder');
+        const helpPanel = document.getElementById('helpPanel');
+        window.currentDraggedType = null;
+
+        // 💡 輔助說明面板動態展開/收合控制
+        function toggleHelpPanel() {
+            if (helpPanel.style.maxHeight === '0px' || !helpPanel.style.maxHeight) {
+                helpPanel.style.maxHeight = '500px'; 
+                helpPanel.style.paddingTop = '1rem';
+                helpPanel.style.paddingBottom = '1rem';
+            } else {
+                helpPanel.style.maxHeight = '0px';
+                helpPanel.style.paddingTop = '0px';
+                helpPanel.style.paddingBottom = '0px';
+            }
+        }
+
+        // 工具箱拖曳初始化
+        document.querySelectorAll('.draggable-item').forEach(item => {
+            item.addEventListener('dragstart', (e) => {
+                window.currentDraggedType = item.getAttribute('data-type');
+                e.dataTransfer.effectAllowed = 'copy';
+                e.dataTransfer.setData('text/plain', window.currentDraggedType);
+                item.classList.add('opacity-30');
+            });
+            item.addEventListener('dragend', () => { item.classList.remove('opacity-30'); window.currentDraggedType = null; });
+        });
+
+        // 主畫布置放與防冒泡監聽
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); return false; });
+        dropZone.addEventListener('dragenter', (e) => { e.preventDefault(); if (!e.target.closest('.sub-dropzone')) dropZone.classList.add('border-indigo-500', 'bg-indigo-50/20'); });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/20'); });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/20');
+            
+            // 如果置放目標是在子頁籤置放區內，由子置放區單獨處理，主畫布直接流回
+            if (e.target.closest('.sub-dropzone')) return false;
+            
+            if (window.currentDraggedType && COMPONENT_TEMPLATES[window.currentDraggedType]) {
+                if (canvasPlaceholder) canvasPlaceholder.style.display = 'none';
+                const wrapper = createWrapperElement(window.currentDraggedType);
+                dropZone.appendChild(wrapper);
+                initInternalTabClickListeners(wrapper);
+                updateOutputSourceCode();
+            }
+            return false;
+        });
+
+        // 綁定動態子置放區（Tab內部）事件監聽
+        dropZone.addEventListener('dragover', (e) => { 
+            const subZone = e.target.closest('.sub-dropzone'); 
+            if (subZone) { e.preventDefault(); subZone.classList.add('bg-indigo-50/40', 'border-indigo-300'); } 
+        });
+        dropZone.addEventListener('dragleave', (e) => { 
+            const subZone = e.target.closest('.sub-dropzone'); 
+            if (subZone && !subZone.contains(e.relatedTarget)) { subZone.classList.remove('bg-indigo-50/40', 'border-indigo-300'); } 
+        });
+        
+        // 子分頁置放事件處理，完全切斷冒泡路徑
+        dropZone.addEventListener('drop', (e) => {
+            const subZone = e.target.closest('.sub-dropzone');
+            if (subZone) {
+                e.preventDefault(); 
+                e.stopPropagation(); // ✋ 停止事件向上傳遞給主 dropZone
+                subZone.classList.remove('bg-indigo-50/40', 'border-indigo-300');
+                
+                if (window.currentDraggedType && COMPONENT_TEMPLATES[window.currentDraggedType]) {
+                    const subWrapper = createWrapperElement(window.currentDraggedType);
+                    subZone.appendChild(subWrapper);
+                    initInternalTabClickListeners(subWrapper);
+                    updateOutputSourceCode();
+                }
+            }
+        });
+
+        function createWrapperElement(type) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'group relative border border-transparent hover:border-indigo-400 hover:bg-indigo-50/5 p-2 rounded-xl transition-all duration-150 w-full block';
+            wrapper.innerHTML = COMPONENT_TEMPLATES[type]().trim();
+            
+            wrapper.querySelectorAll('.editable-content-trigger, .tab-text-editable').forEach(el => {
+                el.addEventListener('input', () => updateOutputSourceCode());
+            });
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.innerHTML = '✕ 刪除組件';
+            deleteBtn.className = 'absolute -top-2 right-2 px-2 py-0.5 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold rounded-md shadow-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer z-30';
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation(); wrapper.remove();
+                if (dropZone.querySelectorAll('.group').length === 0) canvasPlaceholder.style.display = 'flex';
+                updateOutputSourceCode();
+            });
+            wrapper.appendChild(deleteBtn);
+            return wrapper;
+        }
+
+        // 母網頁專用：頁籤點擊切換效果
+        function initInternalTabClickListeners(container) {
+            const nav = container.querySelector('.tabs-nav-list'); if(!nav) return;
+            nav.addEventListener('click', (e) => {
+                const triggerWrapper = e.target.closest('.tab-trigger-wrapper'); 
+                if(!triggerWrapper || e.target.classList.contains('tab-delete-btn')) return;
+                
+                const targetPanelId = triggerWrapper.getAttribute('data-target-panel');
+                const section = container.querySelector('#nestedTabsSection') || container;
+                const theme = section.getAttribute('data-theme-color') || 'indigo';
+                
+                section.querySelectorAll('.tab-trigger-wrapper').forEach(tw => {
+                    tw.className = "tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer";
+                    const span = tw.querySelector('.tab-text-editable'); if(span) { span.classList.remove('font-bold'); span.classList.add('font-medium'); }
+                });
+
+                const themeClass = THEME_COLOR_MAP[theme] || THEME_COLOR_MAP.indigo;
+                triggerWrapper.className = `tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 ${themeClass} cursor-pointer`;
+                
+                const activeSpan = triggerWrapper.querySelector('.tab-text-editable'); 
+                if(activeSpan) { activeSpan.classList.remove('font-medium'); activeSpan.classList.add('font-bold'); }
+
+                section.querySelectorAll('.sub-tab-panel').forEach(p => p.style.display = 'none');
+                const targetPanel = section.querySelector('#' + targetPanelId); 
+                if(targetPanel) targetPanel.style.display = 'block';
+            });
+        }
+
+        // 全域頁籤主題色變更函數
+        window.changeContainerTheme = function(containerId, colorName) {
+            const container = document.querySelector(`[data-container-id="${containerId}"]`); 
+            if(!container) return;
+            container.setAttribute('data-theme-color', colorName);
+            
+            const bgMap = { indigo: 'bg-slate-50/80', emerald: 'bg-emerald-50/30', orange: 'bg-amber-50/20', purple: 'bg-purple-50/20', slate: 'bg-slate-100/70' };
+            container.className = `py-2 w-full p-4 rounded-xl border border-slate-200 relative transition-all duration-300 nested-tabs-section ${bgMap[colorName]}`;
+            
+            const activeTab = container.querySelector('.tab-trigger-wrapper[class*="border-"]');
+            if(activeTab) {
+                container.querySelectorAll('.tab-trigger-wrapper').forEach(tw => {
+                    tw.className = "tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer";
+                });
+                const themeClass = THEME_COLOR_MAP[colorName] || THEME_COLOR_MAP.indigo;
+                activeTab.className = `tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 ${themeClass} cursor-pointer`;
+            }
+            updateOutputSourceCode();
+        };
+
+        // 全域動態新增自訂頁籤功能
+        window.addNewTabToContainer = function(containerId) {
+            const container = document.querySelector(`[data-container-id="${containerId}"]`); 
+            if(!container) return;
+            const navList = container.querySelector('.tabs-nav-list');
+            const panelBox = container.querySelector('.panels-container-box');
+            const newPanelId = generateUniqueId();
+
+            const newTabWrapper = document.createElement('div');
+            newTabWrapper.className = "tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer";
+            newTabWrapper.setAttribute('data-target-panel', newPanelId);
+            newTabWrapper.innerHTML = `
+                <span contenteditable="true" class="tab-text-editable font-medium pb-2 text-xs md:text-sm whitespace-nowrap cursor-text px-2 focus:bg-white focus:outline-none">自訂新分頁</span>
+                <button onclick="deleteTab(this, event)" class="tab-delete-btn ml-0.5 mb-1.5 text-rose-500 hover:text-rose-700 text-[10px] font-bold opacity-0 group-hover/tab:opacity-100 transition-opacity px-1">✕</button>`;
+            navList.appendChild(newTabWrapper);
+
+            const newPanel = document.createElement('div'); 
+            newPanel.id = newPanelId; 
+            newPanel.className = "sub-tab-panel sub-dropzone space-y-3 min-h-24 hidden";
+            panelBox.appendChild(newPanel);
+            
+            newTabWrapper.querySelector('.tab-text-editable').addEventListener('input', () => updateOutputSourceCode());
+            
+            initInternalTabClickListeners(container.parentElement);
+            newTabWrapper.click(); 
+            updateOutputSourceCode();
+        };
+
+        // 動態刪除頁籤功能
+        window.deleteTab = function(btn, event) {
+            if(event) event.stopPropagation();
+            if(!confirm('確認刪除該頁籤及其底下的所有組件？')) return;
+            const tabWrapper = btn.closest('.tab-trigger-wrapper'); 
+            const container = btn.closest('#nestedTabsSection'); 
+            if(!tabWrapper || !container) return;
+            
+            const targetPanelId = tabWrapper.getAttribute('data-target-panel'); 
+            const panel = container.querySelector('#' + targetPanelId);
+            
+            tabWrapper.remove(); 
+            if(panel) panel.remove();
+            
+            const firstRemaining = container.querySelector('.tab-trigger-wrapper'); 
+            if(firstRemaining) firstRemaining.click();
+            updateOutputSourceCode();
+        };
+
+        // ================== 導出 BI 自適應報表原始碼引擎 ==================
+        function buildFullHtmlString() {
+            if (dropZone.querySelectorAll('.group').length === 0) return '';
+            const clone = dropZone.cloneNode(true);
+            
+            clone.querySelectorAll('button').forEach(b => { if (b.innerText.includes('✕') || b.classList.contains('tab-delete-btn')) b.remove(); });
+            clone.querySelectorAll('.edit-controls-bar').forEach(bar => bar.remove());
+            clone.querySelectorAll('.editable-content-trigger, .tab-text-editable').forEach(el => { el.removeAttribute('contenteditable'); el.className = el.className.replace('border border-transparent hover:border-dashed hover:border-indigo-400 focus:bg-white focus:outline-none', ''); });
+            clone.querySelectorAll('.group').forEach(el => { el.className = "w-full block"; });
+
+            let rawContent = clone.innerHTML.trim();
+            
+            rawContent = rawContent.replace('<input type="file" class="hidden" disabled="">', '<input type="file" id="excelCsvFileInput" class="hidden" accept=".csv,.xlsx,.xls">');
+            rawContent = rawContent.replace('並將全欄位加載至篩選列與 BI 圖表配置面板</p>', '並將全欄位加載至篩選列與 BI 圖表配置面板</p><p class="text class="text-[10px] text-emerald-600 font-semibold mt-0.5">🎯 已解鎖：一鍵導出動態 XLSX 表單、五維交互聯動數據求和引擎</p>');
+            
+            rawContent = rawContent.replace('🔍 高階多維度全欄位智慧交叉分析篩選控制台 (不限欄位數 · 支援日期搜尋)</span>', `
+                🔍 高階多維度全欄位智慧交叉分析篩選控制台 (不限欄位數 · 支援日期搜尋)</span>
+                <button onclick="exportFilteredDataToXLSX()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold rounded shadow-xs cursor-pointer flex items-center gap-0.5 transition-all">
+                    📥 匯出篩選後 XLSX 報表
+                </button>`);
+
+            rawContent = rawContent.replace('📋 數據多維解析報表：支援固定表頭、最大高度直向滾動、一鍵導出為純生產級 Excel .xlsx 活頁簿。', `
+                <div class="w-full border border-slate-200 rounded-xl bg-white overflow-hidden shadow-xs mt-2">
+                    <div class="max-h-96 overflow-y-auto overflow-x-auto no-scrollbar relative">
+                        <table class="w-full text-left border-collapse text-[11px] md:text-xs min-w-max table-fixed" id="dynamicRenderTable">
+                            <thead class="sticky top-0 z-20 bg-slate-100 shadow-xs">
+                                <tr id="tableHeaderRow"><th class="px-4 py-2.5 font-bold text-slate-700 border-b border-slate-200 w-32">資料狀態</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-slate-600 bg-white" id="tableBodyContent">
+                                <tr class="italic text-slate-400"><td class="px-4 py-4 text-center">等待分析檔案載入中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bg-slate-50 border-t border-slate-100 px-4 py-1.5 text-[10px] text-slate-400 flex justify-between">
+                        <span>💡 直橫雙向滑動：表頭已採用 Sticky 固定定位，不限欄位。</span>
+                        <span id="rowCountRecordTag">目前顯示: 0 筆</span>
+                    </div>
+                </div>`);
+                
+            rawContent = rawContent.replace('disabled="" class="chart-type-select', 'class="chart-type-select');
+            rawContent = rawContent.replace('disabled="" class="chart-xaxis-select', 'class="chart-xaxis-select');
+            rawContent = rawContent.replace('disabled="" class="chart-yaxis-select', 'class="chart-yaxis-select');
+            
+            rawContent = rawContent.replace('📊 統計圖表區：檔案讀取後可在此自由指派任意欄位，系統將自動進行交叉計算並動態轉化渲染。', `
+                <div class="p-4 bg-white border border-slate-200 rounded-xl relative">
+                    <div class="w-full h-64 relative"><canvas id="realtimeDataChart" class="w-full h-full p-1"></canvas></div>
+                    <div id="chartLoadingTip" class="absolute inset-0 flex items-center justify-center bg-white/80 pointer-events-none text-slate-400 text-xs">📊 請先上傳檔案並指派分析欄位</div>
+                </div>`);
+            
+            rawContent = rawContent.replaceAll('class="filter-keyword-input w-full bg-white border-0 p-1 text-[11px]" disabled', 'class="filter-keyword-input w-full bg-white border border-slate-300 rounded p-1 text-[11px]" oninput="executeMultiDimensionalFilter()"');
+
+            return `<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生產級動態 BI 自助分析報表平台</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"><\/script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jschardet/3.0.0/jschardet.min.js"><\/script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>
+    <style>
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+        .overflow-y-auto::-webkit-scrollbar, .overflow-x-auto::-webkit-scrollbar { width: 6px; height: 6px; }
+        .overflow-y-auto::-webkit-scrollbar-track, .overflow-x-auto::-webkit-scrollbar-track { background: #f1f5f9; }
+        .overflow-y-auto::-webkit-scrollbar-thumb, .overflow-x-auto::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-slate-100 p-4 md:p-8 min-h-screen">
+
+    <div class="max-w-5xl mx-auto bg-white p-4 md:p-6 rounded-2xl border border-slate-200 shadow-xl space-y-6">
+        ${rawContent}
+    </div>
+
+    <script>
+        window.originalSourceData = []; 
+        window.filteredSourceData = [];
+        window.parsedKeys = [];
+        let dataChartInstance = null;
+
+        const THEME_COLOR_MAP = {
+            indigo: 'border-indigo-600 text-indigo-600',
+            emerald: 'border-emerald-600 text-emerald-600',
+            orange: 'border-amber-500 text-amber-500',
+            purple: 'border-purple-600 text-purple-600',
+            slate: 'border-slate-700 text-slate-700'
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.nested-tabs-section').forEach(container => {
+                const nav = container.querySelector('.tabs-nav-list'); if(!nav) return;
+                nav.addEventListener('click', (e) => {
+                    const triggerWrapper = e.target.closest('.tab-trigger-wrapper'); if(!triggerWrapper) return;
+                    const targetPanelId = triggerWrapper.getAttribute('data-target-panel');
+                    const theme = container.getAttribute('data-theme-color') || 'indigo';
+                    
+                    container.querySelectorAll('.tab-trigger-wrapper').forEach(tw => {
+                        tw.className = "tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 border-transparent text-slate-500";
+                        const span = tw.querySelector('.tab-text-editable'); if(span) { span.classList.remove('font-bold'); span.classList.add('font-medium'); }
+                    });
+                    
+                    const themeClass = THEME_COLOR_MAP[theme] || THEME_COLOR_MAP.indigo;
+                    triggerWrapper.className = "tab-trigger-wrapper relative group/tab flex items-center shrink-0 border-b-2 " + themeClass;
+                    const activeSpan = triggerWrapper.querySelector('.tab-text-editable'); if(activeSpan) { activeSpan.classList.remove('font-medium'); activeSpan.classList.add('font-bold'); }
+
+                    container.querySelectorAll('.sub-tab-panel').forEach(p => p.style.display = 'none');
+                    const targetPanel = container.querySelector('#' + targetPanelId);
+                    if(targetPanel) { targetPanel.style.display = 'block'; if (dataChartInstance) dataChartInstance.resize(); }
+                });
+            });
+
+            setTimeout(() => {
+                const fileInput = document.getElementById('excelCsvFileInput');
+                if (fileInput) fileInput.addEventListener('change', handleFileUploaded, false);
+                
+                document.querySelectorAll('.filter-column-select').forEach(s => s.addEventListener('change', executeMultiDimensionalFilter));
+                
+                const typeSel = document.querySelector('.chart-type-select');
+                const xSel = document.querySelector('.chart-xaxis-select');
+                const ySel = document.querySelector('.chart-yaxis-select');
+                
+                if(typeSel) typeSel.addEventListener('change', () => renderDynamicChart(window.filteredSourceData));
+                if(xSel) xSel.addEventListener('change', () => renderDynamicChart(window.filteredSourceData));
+                if(ySel) ySel.addEventListener('change', () => renderDynamicChart(window.filteredSourceData));
+            }, 300);
+        });
+
+        function convertExcelDate(excelSerialNumber) {
+            if (!excelSerialNumber || isNaN(excelSerialNumber)) return excelSerialNumber;
+            const num = parseFloat(excelSerialNumber);
+            if (num < 10000 || num > 90000) return excelSerialNumber; 
+            const dateObj = new Date(Math.round((num - 25569) * 86400 * 1000));
+            const yyyy = dateObj.getFullYear();
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            return \`\${yyyy}-\${mm}-\${dd}\`;
+        }
+
+        function handleFileUploaded(e) {
+            const files = e.target.files; if (!files || files.length === 0) return;
+            const file = files[0]; const reader = new FileReader();
+
+            if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+                reader.onload = function(e) {
+                    const bytes = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(bytes, { type: 'array' }); processWorkbook(workbook);
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                reader.onload = function(e) {
+                    const uint8Arr = new Uint8Array(e.target.result);
+                    let binaryStr = ""; for (let i = 0; i < Math.min(uint8Arr.length, 16000); i++) binaryStr += String.fromCharCode(uint8Arr[i]);
+                    const detected = jschardet.detect(binaryStr);
+                    let encoding = detected ? detected.encoding : "UTF-8";
+                    if ((encoding === "windows-1252" || encoding === "ascii") && uint8Arr.some(b => b > 127)) encoding = "BIG5";
+                    const decoder = new TextDecoder(encoding.toLowerCase() === 'ibm866' ? 'big5' : encoding);
+                    const workbook = XLSX.read(decoder.decode(uint8Arr), { type: 'string' }); processWorkbook(workbook);
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        }
+
+        function processWorkbook(workbook) {
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const json = XLSX.utils.sheet_to_json(sheet, { raw: true, defval: "" }); if (!json || json.length === 0) return;
+
+            const formattedJson = json.map(row => {
+                const newRow = {};
+                Object.keys(row).forEach(key => {
+                    let cellVal = row[key];
+                    if (typeof cellVal === 'number' && !isNaN(cellVal)) cellVal = convertExcelDate(cellVal);
+                    newRow[key] = cellVal;
+                });
+                return newRow;
+            });
+
+            window.originalSourceData = formattedJson; window.filteredSourceData = [...formattedJson];
+            window.parsedKeys = Object.keys(formattedJson[0]); 
+
+            document.querySelectorAll('.filter-column-select').forEach((select, idx) => {
+                const optPrefix = idx >= 3 ? "圖表特選" : "全部欄位";
+                select.innerHTML = \`<option value="">-- \${optPrefix} \${idx + 1} --</option>\`;
+                window.parsedKeys.forEach(k => { select.innerHTML += \`<option value="\${k}">\${k}</option>\`; });
+                if (window.parsedKeys[idx % window.parsedKeys.length]) select.value = window.parsedKeys[idx % window.parsedKeys.length];
+            });
+            document.querySelectorAll('.filter-keyword-input').forEach(input => { input.removeAttribute('disabled'); input.value = ""; });
+
+            const typeSel = document.querySelector('.chart-type-select');
+            const xSel = document.querySelector('.chart-xaxis-select');
+            const ySel = document.querySelector('.chart-yaxis-select');
+            
+            if(typeSel) typeSel.removeAttribute('disabled');
+            if(xSel) {
+                xSel.removeAttribute('disabled');
+                xSel.innerHTML = '<option value="">-- 請選擇 X 軸維度 --</option>';
+                window.parsedKeys.forEach(k => { xSel.innerHTML += \`<option value="\${k}">\${k}</option>\`; });
+                if(window.parsedKeys[0]) xSel.value = window.parsedKeys[0];
+            }
+            if(ySel) {
+                ySel.removeAttribute('disabled');
+                ySel.innerHTML = '<option value="">-- 請選擇 Y 軸指標 --</option>';
+                window.parsedKeys.forEach(k => { ySel.innerHTML += \`<option value="\${k}">\${k}</option>\`; });
+                if(window.parsedKeys[1]) ySel.value = window.parsedKeys[1];
+            }
+
+            renderDynamicDataTable(window.filteredSourceData);
+            renderDynamicChart(window.filteredSourceData);
+        }
+
+        function executeMultiDimensionalFilter() {
+            if (window.originalSourceData.length === 0) return;
+            const selectEls = document.querySelectorAll('.filter-column-select');
+            const inputEls = document.querySelectorAll('.filter-keyword-input');
+            const conditions = [];
+
+            for (let i = 0; i < 5; i++) {
+                const col = selectEls[i]?.value; const kw = inputEls[i]?.value.trim().toLowerCase();
+                if (col && kw) conditions.push({ column: col, keyword: kw });
+            }
+
+            window.filteredSourceData = window.originalSourceData.filter(row => {
+                return conditions.every(cond => {
+                    return String(row[cond.column] || "").toLowerCase().includes(cond.keyword);
+                });
+            });
+
+            renderDynamicDataTable(window.filteredSourceData);
+            renderDynamicChart(window.filteredSourceData);
+        }
+
+        function renderDynamicDataTable(dataList) {
+            const thRow = document.getElementById('tableHeaderRow'); const tbody = document.getElementById('tableBodyContent');
+            const rowCountTag = document.getElementById('rowCountRecordTag'); if (!tbody) return;
+            if (rowCountTag) rowCountTag.innerText = \`目前顯示: \${dataList.length} 筆\`;
+
+            if (dataList.length === 0) {
+                tbody.innerHTML = \`<tr><td class="px-4 py-8 text-center italic text-rose-500" colspan="\${window.parsedKeys.length || 1}">❌ 無符合篩選之數據</td></tr>\`; return;
+            }
+
+            if (thRow && window.parsedKeys.length > 0) {
+                thRow.innerHTML = "";
+                window.parsedKeys.forEach(k => { thRow.innerHTML += \`<th class="px-4 py-2.5 bg-slate-100 font-bold text-slate-700 border-b border-slate-200 text-left whitespace-nowrap min-w-[130px] max-w-[220px] truncate" title="\${k}">\${k}</th>\`; });
+            }
+
+            tbody.innerHTML = "";
+            dataList.slice(0, 100).forEach(row => {
+                let rowHtml = '<tr class="hover:bg-indigo-50/40 border-b border-slate-100 transition-colors">';
+                window.parsedKeys.forEach(k => { const cellValue = row[k] !== undefined ? String(row[k]) : ""; rowHtml += \`<td class="px-4 py-2 font-mono text-slate-600 whitespace-nowrap truncate" title="\${cellValue}">\${cellValue}</td>\`; });
+                tbody.innerHTML += rowHtml + '</tr>';
+            });
+        }
+
+        window.exportFilteredDataToXLSX = function() {
+            if (window.filteredSourceData.length === 0) { alert("🫙 目前無資料可導出！"); return; }
+            try {
+                const worksheet = XLSX.utils.json_to_sheet(window.filteredSourceData);
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, "BI_Filtered_Data");
+                XLSX.writeFile(workbook, \`BI_Export_\${new Date().toISOString().slice(0,10)}.xlsx\`);
+            } catch(err) {
+                alert("⚠️ 匯出失敗，請確認資料結構是否正確。");
+                console.error(err);
+            }
+        };
+
+        function renderDynamicChart(dataList) {
+            const canvas = document.getElementById('realtimeDataChart');
+            const loadingTip = document.getElementById('chartLoadingTip'); if (!canvas) return;
+
+            const typeSel = document.querySelector('.chart-type-select');
+            const xSel = document.querySelector('.chart-xaxis-select');
+            const ySel = document.querySelector('.chart-yaxis-select');
+            
+            const chartType = typeSel?.value || 'bar';
+            const xAxisColumn = xSel?.value;
+            const yAxisColumn = ySel?.value;
+
+            if (dataList.length === 0 || !xAxisColumn || !yAxisColumn) {
+                if (loadingTip) { loadingTip.style.display = 'flex'; loadingTip.innerText = "📊 請指派合適的 X 軸維度與 Y 軸指標以重繪 BI 圖表"; }
+                if (dataChartInstance) dataChartInstance.destroy(); return;
+            }
+            if (loadingTip) loadingTip.style.display = 'none';
+
+            const groupMap = {};
+            dataList.forEach(row => {
+                const labelVal = String(row[xAxisColumn] || "未定義");
+                const numVal = parseFloat(row[yAxisColumn]) || 0;
+                if (!groupMap[labelVal]) groupMap[labelVal] = 0;
+                groupMap[labelVal] += numVal;
+            });
+
+            const uniqueLabels = Object.keys(groupMap).slice(0, 15);
+            const aggregatedValues = uniqueLabels.map(lbl => groupMap[lbl]);
+
+            if (dataChartInstance) dataChartInstance.destroy();
+            
+            const bgColors = chartType === 'pie' || chartType === 'doughnut' 
+                ? ['#3b82f6','#10b981','#f59e0b','#8b5cf6','#ec4899','#14b8a6','#f43f5e','#06b6d4','#84cc16','#64748b','#a855f7','#eab308','#3a86ff','#ff006e','#8338ec']
+                : 'rgba(79, 70, 229, 0.85)';
+            const borderColors = chartType === 'pie' || chartType === 'doughnut' ? '#ffffff' : '#4f46e5';
+
+            dataChartInstance = new Chart(canvas, {
+                type: chartType,
+                data: {
+                    labels: uniqueLabels,
+                    datasets: [{
+                        label: \`加總值: \${yAxisColumn}\`,
+                        data: aggregatedValues,
+                        backgroundColor: bgColors,
+                        borderColor: borderColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: (chartType === 'pie' || chartType === 'doughnut'), labels: { font: { size: 10 } } },
+                        tooltip: { callbacks: { label: (ctx) => \` \${ctx.label}: \${ctx.raw.toLocaleString()}\` } }
+                    },
+                    scales: (chartType === 'pie' || chartType === 'doughnut' || chartType === 'radar') ? {} : {
+                        x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 45 } },
+                        y: { beginAtZero: true, ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function updateOutputSourceCode() { codeViewer.value = buildFullHtmlString(); }
+        function clearCanvas() { if (confirm('確定清空畫布嗎？')) { dropZone.querySelectorAll('.group').forEach(w => w.remove()); canvasPlaceholder.style.display = 'flex'; updateOutputSourceCode(); } }
+        function copyGeneratedCode() { if (!codeViewer.value) { alert('🫙 畫布空白！'); return; } navigator.clipboard.writeText(codeViewer.value).then(() => alert('📋 複製成功！')).catch(() => alert('⚠️ 請手動全選複製。')); }
+        function exportToHtmlFile() { const code = buildFullHtmlString(); if (!code) { alert('🫙 無組件可導出！'); return; } const blob = new Blob([code], { type: 'text/html;charset=utf-8;' }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.setAttribute("download", `bi-analytics-${new Date().toISOString().slice(0,10).replace(/-/g,"")}.html`); document.body.appendChild(link); link.click(); document.body.removeChild(link); }
+    </script>
+</body>
+</html>
